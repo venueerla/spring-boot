@@ -343,8 +343,6 @@ class LogbackLoggingSystemTests extends AbstractLoggingSystemTests {
 
 	@Test
 	void cleanUpLeavesBridgeHandlerInstalledByTheApplicationInPlace() {
-		// gh-33697: the application manages its own JUL-to-SLF4J bridge, so Spring Boot
-		// must not uninstall a bridge handler that it did not install itself.
 		SLF4JBridgeHandler.install();
 		try {
 			assertThat(bridgeHandlerInstalled()).isTrue();

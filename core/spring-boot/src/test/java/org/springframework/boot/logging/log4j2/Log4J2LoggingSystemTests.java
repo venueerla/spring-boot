@@ -425,8 +425,6 @@ class Log4J2LoggingSystemTests extends AbstractLoggingSystemTests {
 
 	@Test
 	void cleanUpLeavesBridgeHandlerInstalledByTheApplicationInPlace() {
-		// gh-33697: the application manages its own JUL-to-Log4j bridge, so Spring Boot
-		// must not uninstall a bridge handler that it did not install itself.
 		java.util.logging.Logger rootLogger = java.util.logging.Logger.getLogger("");
 		Log4jBridgeHandler.install(false, null, true);
 		try {
