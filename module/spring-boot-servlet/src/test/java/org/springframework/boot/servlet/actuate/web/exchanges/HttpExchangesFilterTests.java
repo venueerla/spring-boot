@@ -26,6 +26,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.boot.actuate.web.exchanges.HttpExchange;
 import org.springframework.boot.actuate.web.exchanges.HttpExchange.Session;
 import org.springframework.boot.actuate.web.exchanges.InMemoryHttpExchangeRepository;
 import org.springframework.boot.actuate.web.exchanges.Include;
@@ -119,6 +120,45 @@ class HttpExchangesFilterTests {
 		request.setServerName("<script>alert(document.domain)</script>");
 		this.filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 		assertThat(this.repository.findAll()).isEmpty();
+	}
+
+	@Test
+	void filterReusesStartedExchangeFromStartingFilter() throws ServletException, IOException {
+		// Simulate HttpExchangesStartingFilter having set the ATTRIBUTE_STARTED
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		HttpExchange.Started preStarted = HttpExchange.start(new RecordableServletHttpRequest(request));
+		request.setAttribute(HttpExchangesStartingFilter.ATTRIBUTE_STARTED, preStarted);
+
+		this.filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+		// Exchange is recorded exactly once
+		assertThat(this.repository.findAll()).hasSize(1);
+	}
+
+	@Test
+	void filterSetsFinishedAttributeAfterRecording() throws ServletException, IOException {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		this.filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+		// ATTRIBUTE_FINISHED must be set so HttpExchangesStartingFilter won't
+		// double-record
+		assertThat(request.getAttribute(HttpExchangesStartingFilter.ATTRIBUTE_FINISHED)).isEqualTo(Boolean.TRUE);
+	}
+
+	@Test
+	void twoFiltersCombinedRecordExchangeOnce() throws ServletException, IOException {
+		HttpExchangesStartingFilter startingFilter = new HttpExchangesStartingFilter(this.repository,
+				EnumSet.allOf(Include.class));
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		MockHttpServletResponse response = new MockHttpServletResponse();
+
+		// Execute the starting filter; its chain delegate calls the finishing filter.
+		startingFilter.doFilter(request, response,
+				(req, resp) -> this.filter.doFilter(req, resp, new MockFilterChain()));
+
+		// Only one exchange should be recorded despite two filters running.
+		assertThat(this.repository.findAll()).hasSize(1);
 	}
 
 }
