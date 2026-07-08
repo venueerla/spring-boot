@@ -12,7 +12,7 @@ jobs:
     runs-on: ${{ vars.UBUNTU_SMALL || 'ubuntu-latest' }}
     steps:
     - name: Check Out
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         ref: docs-build
     - name: Trigger Workflow
